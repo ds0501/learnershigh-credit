@@ -6,6 +6,7 @@
 - Java 21
 - Node 24 (npm)
 - Docker (Docker Desktop)
+- tesseract + 한국어 언어팩 (성적 관리의 성적표 이미지 업로드용, macOS는 `brew install tesseract tesseract-lang`)
 
 ## 실행 방법
 
@@ -38,6 +39,7 @@ cd backend
   ./gradlew bootRun
   ```
   키가 없거나 호출이 실패하면 희망 학과 로드맵 데이터로 만든 고정 안내 3안을 돌려준다(기능은 그대로 동작). 모델·제한 시간·최대 토큰은 `RECORD_AI_MODEL`(기본 `claude-opus-5-5`), `RECORD_AI_TIMEOUT_SECONDS`(기본 60), `RECORD_AI_MAX_TOKENS`(기본 16000)로 바꾼다.
+- 성적 관리의 성적표 이미지(JPEG·PNG) 업로드는 시스템에 설치된 `tesseract` 실행 파일을 직접 호출해 OCR한다. macOS는 `brew install tesseract tesseract-lang`로 설치하면 기본 경로(`/opt/homebrew/bin/tesseract`, `/opt/homebrew/share/tessdata`)를 그대로 쓴다. 다른 경로에 설치했거나 다른 OS라면 `GRADE_OCR_TESSERACT_BIN`, `GRADE_OCR_TESSDATA_PATH` 환경변수로 바꾼다. PDF 업로드는 이 설치가 필요 없다(PDFBox로 텍스트를 바로 추출).
 
 ### 4. 헬스 체크
 ```

@@ -39,7 +39,7 @@ export function GradeTable({ records, onEdit, onDeleted }: GradeTableProps) {
   };
 
   if (records.length === 0) {
-    return <p className={styles.empty}>등록된 성적이 없습니다. 위에서 PDF를 업로드하거나 직접 입력하세요.</p>;
+    return <p className={styles.empty}>등록된 성적이 없습니다. 위에서 성적표를 업로드하거나 직접 입력하세요.</p>;
   }
 
   return (

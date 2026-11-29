@@ -16,9 +16,16 @@ spring:
     locations: ${FLYWAY_LOCATIONS:filesystem:../database/migrations}
   servlet:
     multipart:
-      # 성적 관리: 나이스 성적표 PDF 업로드 크기 제한
+      # 성적 관리: 나이스 성적표 PDF·이미지 업로드 크기 제한
       max-file-size: 10MB
       max-request-size: 10MB
+
+grade:
+  ocr:
+    # 성적표 이미지(JPEG·PNG) OCR: 시스템 tesseract 실행 파일을 ProcessBuilder로 직접 호출한다(brew install tesseract tesseract-lang 필요)
+    tesseract-path: ${GRADE_OCR_TESSERACT_BIN:/opt/homebrew/bin/tesseract}
+    # 한국어 언어 데이터 경로. 이 머신은 brew install tesseract-lang 기준 /opt/homebrew/share/tessdata
+    tessdata-path: ${GRADE_OCR_TESSDATA_PATH:/opt/homebrew/share/tessdata}
 
 record:
   guideline:

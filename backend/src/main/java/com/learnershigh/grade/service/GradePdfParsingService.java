@@ -24,23 +24,24 @@ import org.springframework.stereotype.Service;
 @Service
 public class GradePdfParsingService {
 
-	private static final Pattern SEMESTER_HEADER = Pattern.compile("([1-3])\\s*학년\\s*([1-2])\\s*학기");
-	private static final Pattern GRADE_YEAR_ONLY = Pattern.compile("^\\[?([1-3])\\s*학년\\]?$");
-	private static final Pattern TERM_ONLY = Pattern.compile("^[12]$");
+	// GradeImageParsingService(OCR)도 같은 줄 모양 규칙을 재사용하므로 패키지 접근으로 둔다
+	static final Pattern SEMESTER_HEADER = Pattern.compile("([1-3])\\s*학년\\s*([1-2])\\s*학기");
+	static final Pattern GRADE_YEAR_ONLY = Pattern.compile("^\\[?([1-3])\\s*학년\\]?$");
+	static final Pattern TERM_ONLY = Pattern.compile("^[12]$");
 
 	// 2015/2022 개정 교육과정의 보통교과(군) 이름. 줄 맨 앞에 이 이름이 단독 토큰으로 오면 교과명이지 과목명이 아니다
-	private static final Pattern GROUP_LABEL = Pattern.compile(
+	static final Pattern GROUP_LABEL = Pattern.compile(
 			"^(국어|수학|영어|한국사|사회|과학|체육|예술|음악|미술|기술\\s*[·ㆍ]\\s*가정|제2외국어|한문|교양|생활\\s*[·ㆍ]\\s*교양)\\s+");
 
 	// prefix는 "(단위수까지 포함한) 과목명"을 통째로 잡는다 — "영어 독해와 작문"처럼 과목명에 공백이 들어간 경우를 지원하려면
 	// 과목명 글자 종류를 미리 제한할 수 없어서(공백 허용), 대신 뒤에 오는 원점수/평균(편차) 숫자 패턴으로 경계를 찾는다(lazy)
-	private static final Pattern SUBJECT_LINE = Pattern.compile(
+	static final Pattern SUBJECT_LINE = Pattern.compile(
 			"(?<prefix>.+?)\\s*"
 					+ "(?<raw>\\d{1,3})\\s*/\\s*(?<avg>\\d{1,3}(?:\\.\\d{1,2})?)\\s*\\(\\s*(?<std>\\d{1,3}(?:\\.\\d{1,2})?)\\s*\\)"
 					+ ".*?(?<grade>[1-9])\\s*$");
 
 	// prefix 끝에 단위수(1~2자리 숫자)가 공백을 사이에 두고 붙어 있으면 걷어낸다. "공통국어1"처럼 과목명 자체에 붙은 숫자(공백 없음)는 그대로 둔다
-	private static final Pattern TRAILING_UNIT_COUNT = Pattern.compile("\\s+\\d{1,2}$");
+	static final Pattern TRAILING_UNIT_COUNT = Pattern.compile("\\s+\\d{1,2}$");
 
 	public GradeParseResult parse(byte[] pdfBytes) throws IOException {
 		String text;

@@ -9,7 +9,7 @@ export function searchCourseCatalog(query: string) {
   return apiGet<CatalogItem[]>('/student/credit/catalog', { query }, true);
 }
 
-export function uploadGradePdf(file: File) {
+export function uploadGradeFile(file: File) {
   const formData = new FormData();
   formData.append('file', file);
   return apiUpload<GradeUploadResult>(`${BASE}/uploads`, formData);

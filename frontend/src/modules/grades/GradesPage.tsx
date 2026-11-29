@@ -6,7 +6,7 @@ import { PageHeader } from '../../layout/PageHeader';
 import { listGradeRecords } from './api';
 import { GradeRecordForm } from './components/GradeRecordForm';
 import { GradeTable } from './components/GradeTable';
-import { PdfUploadPanel } from './components/PdfUploadPanel';
+import { GradeUploadPanel } from './components/GradeUploadPanel';
 import { SemesterTabs } from './components/SemesterTabs';
 import { StateMessage } from './components/StateMessage';
 import { TERMS } from './labels';
@@ -15,7 +15,7 @@ import styles from './GradesPage.module.css';
 
 const DEFAULT_TERM_KEY = '1-1';
 
-// 성적 관리: 나이스 성적표 PDF 업로드 또는 직접 입력으로 학기별 성적을 관리한다
+// 성적 관리: 나이스 성적표 PDF·이미지 업로드 또는 직접 입력으로 학기별 성적을 관리한다
 export function GradesPage() {
   // 선택한 학기는 주소(?term=1-1)에 둬서 새로고침해도 유지한다
   const [searchParams, setSearchParams] = useSearchParams();
@@ -31,7 +31,7 @@ export function GradesPage() {
     <>
       <PageHeader title="성적 관리" subtitle="나이스 성적표 업로드 또는 직접 입력" />
 
-      <PdfUploadPanel onUploaded={records.reload} />
+      <GradeUploadPanel onUploaded={records.reload} />
 
       <section className={styles.panel} aria-labelledby="grades-title">
         <div className={styles.panelHeader}>
