@@ -23,7 +23,7 @@ import com.learnershigh.grade.service.GradeManagementService;
 import com.learnershigh.grade.service.GradeQueryService;
 import com.learnershigh.grade.service.GradeUploadService;
 
-// 성적 관리: PDF 업로드, 성적 목록 조회, 수동 추가·수정·삭제 (docs/api-contract.md 9장)
+// 성적 관리: PDF·이미지(JPEG·PNG) 업로드, 성적 목록 조회, 수동 추가·수정·삭제 (docs/api-contract.md 9장)
 @RestController
 @RequestMapping("/api/student/grade")
 public class GradeController {

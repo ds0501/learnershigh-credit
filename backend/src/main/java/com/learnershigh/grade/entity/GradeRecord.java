@@ -149,7 +149,7 @@ public class GradeRecord {
 		this.gradeLevel = gradeLevel;
 	}
 
-	// PDF 재업로드로 같은 학기·과목이 다시 인식됐을 때 값을 덮어쓴다
+	// PDF·이미지 재업로드로 같은 학기·과목이 다시 인식됐을 때 값을 덮어쓴다(source="PDF"는 업로드 출처를 뜻하며 파일 형식을 가리지 않는다)
 	public void upsertFromParsed(Integer rawScore, BigDecimal subjectAverage, BigDecimal stdDev, Integer gradeLevel, Long uploadId) {
 		this.rawScore = rawScore;
 		this.subjectAverage = subjectAverage;
