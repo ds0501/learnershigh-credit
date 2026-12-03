@@ -158,7 +158,7 @@ public class RecordGuidelineService {
 
 	// 희망 학과·목표 대학, 희망 학과 로드맵에서 이 과목의 지정(핵심/권장), 학점 현황의 성취율·이수 위험을 모은다.
 	// 성취율·이수 위험은 등록 과목과 이어진 경우에만(성적 업로드로 반영된 평가 점수도 포함)
-	GuidelineContext buildContext(String subjectName, Long courseId) {
+	public GuidelineContext buildContext(String subjectName, Long courseId) {
 		Optional<StudentCourse> course = Optional.ofNullable(courseId).flatMap(studentCourseRepository::findById)
 				.filter(found -> DemoStudent.ID.equals(found.getStudentId()));
 		CourseEvaluation evaluation = course

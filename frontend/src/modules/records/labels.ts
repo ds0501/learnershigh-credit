@@ -81,7 +81,6 @@ export const BASIS_LABEL = '로드맵·성적 기반 안내';
 export const STAGE_STATE_LABEL: Record<ProgressStageState, string> = {
   DONE: '완료',
   TODO: '아직',
-  PREPARING: '준비 중',
   SKIPPED: '해당 없음',
 };
 
@@ -90,11 +89,21 @@ export const DESIGNATION_BADGE: Record<'CORE' | 'RECOMMENDED', string> = {
   RECOMMENDED: '권장',
 };
 
-// 단계 막대 아래 한 줄 요약(준비 중 단계는 세지 않는다)
+// 단계 막대 옆 한 줄 요약 "N/3 단계 완료". 과거 기록처럼 해당 없음 단계가 있으면 그 단계는 세지 않는다
 export function progressSummary(stages: { state: ProgressStageState }[]): string {
-  const counted = stages.filter((stage) => stage.state === 'DONE' || stage.state === 'TODO');
+  const counted = stages.filter((stage) => stage.state !== 'SKIPPED');
   const done = counted.filter((stage) => stage.state === 'DONE').length;
   return `${done}/${counted.length} 단계 완료`;
+}
+
+// 현황판 한 줄 요약. 제출(SUBMITTED)한 과목은 단계 수 대신 "제출 완료"
+export function rowSummary(status: RecordDraftCard['status'], stages: { state: ProgressStageState }[]): string {
+  return status === 'SUBMITTED' ? '제출 완료' : progressSummary(stages);
+}
+
+// 최근 수정일(YYYY-MM-DD). 초안이 없으면 빈 문자열
+export function updatedDateText(updatedAt: string | null): string {
+  return updatedAt ? updatedAt.slice(0, 10) : '';
 }
 
 // 진로 연결이 비어 있으면 희망 학과 이름을 기본값으로 채운다

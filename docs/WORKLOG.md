@@ -8,6 +8,22 @@
 - 막힌 점:
 - 다음 할 일:
 
+### 2026-12-03 — 세특 활동 영역 UI 다듬기
+- 한 일: 활동 제안 줄 왼쪽에 체크박스와 "고르기" 라벨, 고른 제안은 "고름"과 강조 테두리(체크를 풀면 고른 활동에서 빠지는 동작은 그대로). 고른 활동 줄에 체크박스와 "했어요" 라벨, 상태는 "아직 안 했어요" 또는 체크한 날짜. 줄을 flex-wrap으로 바꿔 수정·삭제 버튼이 내용을 밀어 자르지 않게 하고, 640px 이하에서는 활동 내용이 한 줄을 다 쓰고 체크·날짜·버튼은 다음 줄로. 현황판 요약은 제출(SUBMITTED) 과목만 "제출 완료"(rowSummary)
+- 바뀐 파일: frontend/src/modules/records/ActivityPanel.tsx, ProgressBoard.tsx, labels.ts, labels.test.ts, Records.module.css
+- 확인 결과: vitest 86개, build, lint 통과, package-lock.json 변경 없음. 로컬 서버(8081)와 임시 vite(5174)를 띄워 헤드리스 Edge로 1280·375px 캡처: 라벨이 보이고 가로 넘침 없음. 2학년 1학기 세특이 이미 DB에 있어서 샘플 load는 건너뛰었고(실행기 안전장치), 데이터는 바꾸지 않음. 서버와 임시 설정은 정리함. 브라우저에서 직접 눌러 보는 확인은 못 함
+- 결정과 이유: 로직·API는 바꾸지 않음. 확인 완료(CONFIRMED)·과거 기록은 기존대로 단계 수 요약(요청 범위가 "제출 상태")
+- 막힌 점: 없음
+- 다음 할 일: 브라우저에서 고르기·했어요 체크 직접 확인
+
+### 2026-12-03 — 세특 3단계와 활동 체크리스트
+- 한 일: 진행 단계를 방향 선택→활동 기록→제출 3단계로 바꿈("준비 중" 삭제, 과거 기록은 방향 선택·활동 기록 해당 없음). 활동 기록 완료 = 고른 활동 1개 이상 + "활동 과정" 저장. 방향을 채택한 초안에 규칙 기반 활동 제안 3개(ActivitySuggestions, 핵심·권장은 전공 적용, 그 밖은 과목 역량 중심, 성취율 50% 미만이면 개념 보강), 고르기·직접 추가·수정·삭제·"했어요" 체크(날짜 저장). 참고용 점검(RecordReviewer 인터페이스 + RuleBasedRecordReviewer: 활동 과정 비었거나 20자 미만, 결과와 배운 점 비어 있음, 학과 연결 활동 없음)을 체크리스트 아래와 제출 확인 단계에 표시(제출은 막지 않음). 현황판 한 줄에 과목·3단계 막대·상태 배지·최근 수정일을 넣고 카드 목록 제거. dev 프로필 전용 샘플 데이터 실행기(RecordSampleDataRunner, load/clear)
+- 바뀐 파일: database/migrations/V11__create_record_activity.sql(신규); backend record/entity RecordActivity·ActivitySource, repository RecordActivityRepository, dto ActivitySuggestion·RecordActivityResponse·RecordActivityBoardResponse·RecordActivityRequest·ActivityDoneRequest·RecordReviewRequest·RecordReviewResponse, service ActivitySuggestions·RecordActivityService·RecordReviewer·RuleBasedRecordReviewer·ReviewInput·RecordSampleDataRunner, controller RecordActivityController(이상 신규), RecordProgressService·RecordProgressResponse·RecordGuidelineService(buildContext를 public으로) 수정, 테스트 RecordActivityServiceTest(신규)·RecordProgressServiceTest; frontend records ActivityPanel(신규)·ProgressBoard·StudentRecordPage·DraftEditor·api·types·labels·labels.test·Records.module.css; docs/api-contract.md 8.11 갱신·8.12~8.14 추가, PROGRESS.md
+- 확인 결과: ./gradlew test 146개 통과. vitest 85개, build, lint 통과(node_modules의 @vitest 패키지가 또 빠져 있어 npm install 후 통과, package-lock.json 되돌림). 로컬 MySQL에서 8081로 서버 실행: V11 적용, 샘플 load로 4과목 생성, /progress·/activities·/review와 추가·수정·체크·해제·삭제·중복·제출 후 거부·404를 실제 호출로 확인, 기존 저장→제출→제출 후 저장 거부→제출 취소 흐름 정상. 임시 vite(5174)+헤드리스 Edge로 현황판·활동 체크리스트·제출 전 점검·제출 후 보기 전용 화면을 1280·375px 캡처해 확인(가로 넘침 없음). clear로 샘플 삭제 확인, dev 프로필 없이 load를 줘도 실행되지 않음 확인. 서버·임시 설정은 정리함. 브라우저에서 직접 클릭해 보는 확인은 못 함
+- 결정과 이유: 활동은 초안에 딸리므로 초안이 생긴 뒤(방향 채택 또는 첫 저장)부터 고를 수 있게 함. 직접 추가한 활동의 학과 연결 여부는 학생이 체크(문구로 추측하지 않음). 점검은 저장된 4칸 기준(체크리스트)과 화면 값 기준(제출 확인) 두 곳. 과거 기록에는 체크리스트를 두지 않음. 샘플은 데모 학생의 2학년 1학기에만 넣고, 그 학기에 세특이 있으면 넣지 않아 지울 때 학생 데이터를 건드리지 않게 함. 초안 저장·제출·제출 취소 코드(RecordDraftService, DraftEditor의 persist·submit·withdraw)는 바꾸지 않음
+- 막힌 점: 없음
+- 다음 할 일: 브라우저에서 활동 고르기·체크·직접 추가를 직접 눌러 확인, "미정"의 점검 기준 정하기
+
 ### 2026-12-03 — 방향 3안 문구·줄바꿈 다듬기
 - 한 일: ① 방향 카드(.guidelinePanel)와 채택한 방향 블록(.guideline)에 word-break: keep-all, overflow-wrap: break-word(하위 카드·목록·근거·본문에 상속). ② 고정 안내 이유 문장에서 로드맵 지정 여부·대학 수 문장을 뺌(근거 블록에만). ③ 학과 연결 강도 분리: 핵심·권장 과목은 1안 "학과 공부의 바탕이 되는 과목이라…", 2안 "○○ 내용을 △△ 전공 문제에 적용해 보기". 로드맵에 없거나 구분없음인 과목은 1안 "○○에서 키운 탐구 역량을 기록으로", 2안 "○○에서 키운 역량을 구체적으로 남기기"(학과 연결은 겹치는 관심사만 가볍게). "잇는 탐구 주제" 표현 삭제. AI 시스템 프롬프트에도 같은 규칙 3줄 추가
 - 바뀐 파일: backend record/service/FallbackGuidelines·GuidelineContext(isKeySubject)·ClaudeGuidelineAiClient, 테스트 RecordGuidelineServiceTest; frontend records/Records.module.css; docs/api-contract.md 8.7(규칙·예시 갱신)

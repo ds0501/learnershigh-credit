@@ -4,7 +4,8 @@ import { ApiError } from '../../api/errors';
 import { useAsync } from '../../api/useAsync';
 import { useGoal } from '../../goal/goalContext';
 import { PageHeader } from '../../layout/PageHeader';
-import { adoptGuideline, createDraft, getDraft, saveDraft, submitDraft, withdrawDraft } from './api';
+import { ActivityPanel, ReviewNotes } from './ActivityPanel';
+import { adoptGuideline, createDraft, getDraft, reviewDraft, saveDraft, submitDraft, withdrawDraft } from './api';
 import { GuidelinePanel } from './GuidelinePanel';
 import {
   canWithdraw,
@@ -17,7 +18,7 @@ import {
   isEditable,
   semesterLabel,
 } from './labels';
-import type { DraftContent, GuidelineSuggestion, RecordDraft, RecordDraftCard } from './types';
+import type { DraftContent, GuidelineSuggestion, RecordDraft, RecordDraftCard, RecordReview } from './types';
 import styles from './Records.module.css';
 
 type ContentValues = Pick<DraftContent, 'motive' | 'process' | 'result' | 'careerLink'>;
@@ -100,6 +101,8 @@ function DraftForm({ card, draft, notice, onNotice, onSaved }: DraftFormProps) {
   const [confirmingSubmit, setConfirmingSubmit] = useState(false);
   // 제출 취소도 같은 2단계 확인
   const [confirmingWithdraw, setConfirmingWithdraw] = useState(false);
+  // 제출 확인 단계에서 보여 주는 참고용 점검(제출을 막지 않는다)
+  const [submitReview, setSubmitReview] = useState<RecordReview | null>(null);
 
   const content = (): DraftContent => ({
     ...values,
@@ -163,6 +166,11 @@ function DraftForm({ card, draft, notice, onNotice, onSaved }: DraftFormProps) {
     }
     setError(null);
     setConfirmingSubmit(true);
+    // 제출 직전 참고용 점검(화면의 지금 값 기준). 실패해도 제출에는 영향이 없다
+    setSubmitReview(null);
+    if (draft) {
+      reviewDraft(draft.id, { process: values.process, result: values.result }).then(setSubmitReview, () => setSubmitReview(null));
+    }
   };
 
   // 제출 취소 → 작성 중(DRAFT). 상태가 바뀌어 편집 화면으로 다시 그린다
@@ -204,6 +212,9 @@ function DraftForm({ card, draft, notice, onNotice, onSaved }: DraftFormProps) {
         </details>
       )}
 
+      {/* 활동 체크리스트: 4칸 위. 과거 기록에는 두지 않는다 */}
+      {(draft?.source ?? card.source) !== 'PAST' && <ActivityPanel draft={draft} />}
+
       {CONTENT_FIELDS.map((field) => (
         <div key={field.key} className={styles.field}>
           <label className={styles.label} htmlFor={`draft-${field.key}`}>
@@ -239,6 +250,10 @@ function DraftForm({ card, draft, notice, onNotice, onSaved }: DraftFormProps) {
         <p className={styles.error} role="alert">
           {error}
         </p>
+      )}
+
+      {editable && confirmingSubmit && submitReview && (
+        <ReviewNotes review={submitReview} caption="제출 전 참고용 점검 (지금 화면의 내용 기준, 제출은 막지 않아요)" />
       )}
 
       {editable && (

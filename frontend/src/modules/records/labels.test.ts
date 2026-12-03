@@ -9,6 +9,8 @@ import {
   isContentBlank,
   isEditable,
   progressSummary,
+  rowSummary,
+  updatedDateText,
 } from './labels';
 
 describe('세특 카드 상태 문구', () => {
@@ -72,13 +74,25 @@ describe('채택한 방향', () => {
 });
 
 describe('진행 현황판', () => {
-  it('준비 중·해당 없음 단계는 빼고 완료 단계 수를 센다', () => {
-    expect(progressSummary([{ state: 'DONE' }, { state: 'PREPARING' }, { state: 'PREPARING' }, { state: 'PREPARING' }, { state: 'TODO' }])).toBe(
-      '1/2 단계 완료',
-    );
-    expect(progressSummary([{ state: 'SKIPPED' }, { state: 'PREPARING' }, { state: 'PREPARING' }, { state: 'PREPARING' }, { state: 'DONE' }])).toBe(
-      '1/1 단계 완료',
-    );
+  it('3단계 중 완료 단계 수를 "N/3 단계 완료"로 센다', () => {
+    expect(progressSummary([{ state: 'DONE' }, { state: 'TODO' }, { state: 'TODO' }])).toBe('1/3 단계 완료');
+    expect(progressSummary([{ state: 'DONE' }, { state: 'DONE' }, { state: 'DONE' }])).toBe('3/3 단계 완료');
+    expect(progressSummary([{ state: 'TODO' }, { state: 'TODO' }, { state: 'TODO' }])).toBe('0/3 단계 완료');
+  });
+
+  it('과거 기록의 해당 없음 단계는 세지 않는다', () => {
+    expect(progressSummary([{ state: 'SKIPPED' }, { state: 'SKIPPED' }, { state: 'DONE' }])).toBe('1/1 단계 완료');
+  });
+
+  it('제출한 과목은 "제출 완료", 그 밖은 단계 수', () => {
+    expect(rowSummary('SUBMITTED', [{ state: 'DONE' }, { state: 'TODO' }, { state: 'DONE' }])).toBe('제출 완료');
+    expect(rowSummary('DRAFT', [{ state: 'DONE' }, { state: 'TODO' }, { state: 'TODO' }])).toBe('1/3 단계 완료');
+    expect(rowSummary('CONFIRMED', [{ state: 'SKIPPED' }, { state: 'SKIPPED' }, { state: 'DONE' }])).toBe('1/1 단계 완료');
+  });
+
+  it('최근 수정일은 날짜만, 초안이 없으면 빈 문자열', () => {
+    expect(updatedDateText('2026-12-03T10:15:00')).toBe('2026-12-03');
+    expect(updatedDateText(null)).toBe('');
   });
 });
 

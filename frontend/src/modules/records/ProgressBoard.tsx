@@ -1,16 +1,15 @@
-import { CARD_LABEL, cardKind, DESIGNATION_BADGE, progressSummary, STAGE_STATE_LABEL } from './labels';
+import { CARD_LABEL, cardKind, DESIGNATION_BADGE, rowSummary, STAGE_STATE_LABEL, updatedDateText } from './labels';
 import type { RecordDraftCard, RecordProgress } from './types';
 import styles from './Records.module.css';
 
 interface ProgressBoardProps {
   progress: RecordProgress;
-  // 과목을 누르면 기존 상세(4칸 작성 화면)를 연다
+  // 과목 줄을 누르면 기존 상세(4칸 작성 화면)를 연다
   onOpen: (card: RecordDraftCard) => void;
 }
 
-// 세특 진행 현황판: 이 학기 모든 과목의 단계(방향 선택 → 활동 → 기록 → 점검 → 제출)와 상태
+// 세특 진행 현황판(학기별 과목 목록을 겸한다): 한 줄에 과목명, 3단계 막대(방향 선택 → 활동 기록 → 제출), 상태 배지, 최근 수정일
 export function ProgressBoard({ progress, onOpen }: ProgressBoardProps) {
-  if (progress.items.length === 0) return null;
   const labelOf = Object.fromEntries(progress.stages.map((stage) => [stage.key, stage.label]));
 
   return (
@@ -19,10 +18,7 @@ export function ProgressBoard({ progress, onOpen }: ProgressBoardProps) {
         <h2 className={styles.progressTitle}>진행 현황</h2>
         <ol className={styles.progressLegend}>
           {progress.stages.map((stage) => (
-            <li key={stage.key} className={stage.available ? undefined : styles.progressLegendPreparing}>
-              {stage.label}
-              {!stage.available && ' (준비 중)'}
-            </li>
+            <li key={stage.key}>{stage.label}</li>
           ))}
         </ol>
       </div>
@@ -30,12 +26,14 @@ export function ProgressBoard({ progress, onOpen }: ProgressBoardProps) {
         {progress.items.map((item) => {
           const { card } = item;
           const kind = cardKind(card);
+          const updated = updatedDateText(card.updatedAt);
           return (
             <li key={card.id ?? `course-${card.courseId}`}>
               <button
                 type="button"
-                className={`${styles.progressRow} ${item.roadmapDesignation ? styles.progressRowRoadmap : ''}`}
+                className={`${styles.progressRow} ${styles[`progressRow_${kind}`] ?? ''} ${item.roadmapDesignation ? styles.progressRowRoadmap : ''}`}
                 data-progress-subject={card.subjectName}
+                data-card-subject={card.subjectName}
                 onClick={() => onOpen(card)}
               >
                 <span className={styles.progressSubject}>
@@ -61,7 +59,10 @@ export function ProgressBoard({ progress, onOpen }: ProgressBoardProps) {
                 </span>
                 <span className={styles.progressStatus}>
                   <span className={`${styles.badge} ${styles[`badge_${kind}`] ?? ''}`}>{CARD_LABEL[kind]}</span>
-                  <span className={styles.cardMeta}>{progressSummary(item.stages)}</span>
+                  <span className={styles.cardMeta}>{rowSummary(card.status, item.stages)}</span>
+                </span>
+                <span className={styles.progressUpdated} title="최근 수정일">
+                  {updated ? `${updated} 수정` : '아직 쓰지 않음'}
                 </span>
               </button>
             </li>

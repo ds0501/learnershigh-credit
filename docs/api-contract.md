@@ -954,24 +954,76 @@ AI가 완성된 세특 문장을 쓰지 않고 **방향만** 3안 제안한다. 
 - 화면은 `detail`에 이유·탐구·활동 예시·4칸 포인트를 줄글로 저장하고, 4칸 위 접을 수 있는 "채택한 방향" 참고 영역에 보여 준다. 이후 PUT `/drafts/{id}`(8.4)로 4칸을 저장할 때도 지금 가이드라인을 함께 보내 유지한다.
 
 ### 8.11 GET /api/student/record/progress?semester=1-2
-학기별 세특 진행 현황판. 새 테이블 없이 기존 데이터(세특 목록, 채택한 방향, 제출 상태, 희망 학과 로드맵)로 계산한다. 학기가 틀리면 400 `fieldErrors.semester`(8.1과 같다).
+학기별 세특 진행 현황판(화면의 학기별 과목 목록을 겸한다). 새 테이블 없이 기존 데이터(세특 목록, 채택한 방향, 고른 활동, 저장된 "활동 과정", 제출 상태, 희망 학과 로드맵)로 계산한다. 학기가 틀리면 400 `fieldErrors.semester`(8.1과 같다).
 
 응답 200
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `semester` | string | 요청한 학기 |
-| `stages` | array(5) | `{ key, label, available }`. 순서 `DIRECTION` 방향 선택 → `ACTIVITY` 활동 → `RECORD` 기록 → `REVIEW` 점검 → `SUBMIT` 제출. 실제 데이터와 연결된 단계만 `available: true`(방향 선택, 제출) |
+| `stages` | array(3) | `{ key, label }`. 순서 `DIRECTION` 방향 선택 → `ACTIVITY_RECORD` 활동 기록 → `SUBMIT` 제출 |
 | `items` | array | 과목별 행. 순서는 8.1 목록과 같다 |
-| `items[].card` | object | 8.1 목록의 카드와 같은 모양(누르면 기존 상세를 연다) |
+| `items[].card` | object | 8.1 목록의 카드와 같은 모양(누르면 기존 상세를 연다. `updatedAt`이 최근 수정일, 초안이 없으면 `status: NONE`) |
 | `items[].roadmapDesignation` | `"CORE"` \| `"RECOMMENDED"` \| null | 희망 학과 로드맵의 핵심·권장 과목이면 그 값. 희망 학과가 없거나 그 밖이면 null |
 | `items[].directionSelected` | boolean | 채택한 방향(`guidelineTitle`)이 있는지 |
-| `items[].stages` | array(5) | `{ key, state }`. `state`: `DONE` 완료, `TODO` 아직, `PREPARING` 준비 중, `SKIPPED` 해당 없음 |
+| `items[].activityCount` | number | 고른 활동 수(8.12) |
+| `items[].stages` | array(3) | `{ key, state }`. `state`: `DONE` 완료, `TODO` 아직, `SKIPPED` 해당 없음 |
 | `items[].doneCount` | number | `DONE` 단계 수 |
 
 단계 상태 규칙
-- 방향 선택: 채택한 방향이 있으면 `DONE`, 없으면 `TODO`. 과거 기록(`source: PAST`)은 `SKIPPED`.
-- 활동·기록·점검: 연결된 데이터가 없어 항상 `PREPARING`(화면은 회색 "준비 중").
+- 방향 선택: 채택한 방향이 있으면 `DONE`, 없으면 `TODO`.
+- 활동 기록: 고른 활동이 1개 이상이고 4칸 중 "활동 과정"이 저장돼(공백이 아닌 내용) 있으면 `DONE`, 그 밖은 `TODO`.
+- 과거 기록(`source: PAST`)은 방향 선택·활동 기록 모두 `SKIPPED`.
 - 제출: `SUBMITTED`, `CONFIRMED`면 `DONE`, 그 밖(초안 없음, 작성 중, 수정 요청)은 `TODO`.
+- 화면 요약은 "N/3 단계 완료"(해당 없음 단계는 세지 않아 과거 기록은 "1/1 단계 완료").
+
+### 8.12 세특 활동 체크리스트 (`/api/student/record/drafts/{id}/activities`)
+초안마다 이번 학기에 할 활동을 고르고 "했어요"를 체크한다. 활동 내용은 4칸에 쓰고, 한 줄 기록은 따로 두지 않는다.
+- DB: `record_activity` (V11). 초안을 지우면 활동도 지운다.
+- 고치는 요청(POST·PUT·DELETE)은 초안이 `DRAFT`, `REVISION_REQUESTED`일 때만 된다. 그 밖이면 400 "제출했거나 확인이 끝난 세특의 활동은 바꿀 수 없습니다. 제출을 취소한 뒤 고치세요." 제출 후에도 GET으로 볼 수는 있다.
+- 없는 초안은 404 "세특을 찾을 수 없습니다.", 없거나 다른 초안의 활동은 404 "활동을 찾을 수 없습니다."
+
+활동 객체
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `id` | string | 활동 ID |
+| `title` | string | 활동 내용(200자 이하) |
+| `source` | `"SUGGESTED"` \| `"CUSTOM"` | 제안에서 고름 / 직접 추가 |
+| `suggestionKey` | string \| null | 고른 제안의 키. 직접 추가면 null |
+| `careerLinked` | boolean | 희망 학과와 이어지는 활동인지(제안은 규칙으로, 직접 추가는 학생이 고름) |
+| `done` | boolean | "했어요" 체크 여부 |
+| `doneOn` | string \| null | 체크한 날짜 YYYY-MM-DD. 체크하지 않았으면 null |
+
+- GET `/drafts/{id}/activities` → 200 `{ draftId, editable, directionSelected, suggestions, activities }`. `editable`은 고칠 수 있는 상태인지, `suggestions`는 제안 목록(아래), `activities`는 고른 활동(만든 순서).
+- POST `/drafts/{id}/activities` → 201 활동 객체.
+  - 제안 고르기: `{ "suggestionKey": "major" }`. 제목·`careerLinked`는 제안대로 저장한다. 지금 제안에 없는 키는 400 `fieldErrors.suggestionKey`("지금 고를 수 있는 활동 제안이 아닙니다."), 이미 고른 키는 400 "이미 고른 활동입니다."
+  - 직접 추가: `{ "title": "...", "careerLinked": true }`. `title`은 앞뒤 공백 제거, 필수(400 `fieldErrors.title`), 200자 이하. `careerLinked`를 빼면 false. 방향을 채택하지 않아도 된다.
+- PUT `/drafts/{id}/activities/{activityId}` `{ "title": "...", "careerLinked": false }` → 200 활동 객체. `careerLinked`를 빼면 그대로 둔다.
+- PUT `/drafts/{id}/activities/{activityId}/done` `{ "done": true }` → 200 활동 객체. true면 오늘 날짜를 `doneOn`에 저장, false면 지운다. `done`이 없으면 400 `fieldErrors.done`.
+- DELETE `/drafts/{id}/activities/{activityId}` → 204. 화면에서 고른 제안의 체크를 풀 때도 이것을 쓴다.
+
+활동 제안(`suggestions`, 각 `{ key, title, reason, careerLinked }`)
+- 규칙 기반이고 같은 입력이면 같은 결과다(AI를 쓰지 않는다). 입력: 채택한 방향, 과목, 희망 학과, 로드맵 지정, 성취율(8.7과 같은 계산).
+- 채택한 방향이 없거나 과거 기록이면 빈 배열. 있으면 3개.
+  - `direction`: 채택한 방향에 맞춰 탐구 질문 하나 정하고 자료 찾기(이유에 방향 제목이 들어간다).
+  - 핵심·권장 과목: `major` "○○ 개념이 △△ 전공에서 쓰이는 사례 하나 찾아 직접 적용해 보기"(`careerLinked: true`).
+  - 그 밖(로드맵에 없음·구분없음·희망 학과 없음): `competency` "○○ 수업 과제 하나 골라 내가 맡은 부분과 해결 과정 정리하기".
+  - 세 번째: 성취율이 50% 미만이면 `basics`(개념 보강). 아니면 희망 학과가 있고 핵심·권장이 아닌 과목은 `interest`(겹치는 관심사만 가볍게, `careerLinked: true`), 그 밖은 `share`(발표·보고서로 정리).
+- 화면 이름은 "로드맵·성적 기반 안내".
+
+### 8.13 POST /api/student/record/drafts/{id}/review
+참고용 점검. 저장하지 않고, 제출을 막지 않으며, 문장을 대신 쓰지 않는다. 상태와 관계없이 쓸 수 있다.
+- 요청: 본문 없음(저장된 4칸으로 점검) 또는 `{ "process": "...", "result": "..." }`(화면의 아직 저장하지 않은 값으로 점검).
+- 응답 200 `{ "improvements": string[], "strengths": string[] }` — "보완하면 좋은 점", "잘 쌓인 점".
+- 규칙: ① 고른 활동이 있는데 "활동 과정"이 비었거나 20자 미만(공백 제외) ② "결과와 배운 점"이 비어 있음 ③ 희망 학과가 있는데 `careerLinked` 활동이 하나도 없음. 각 항목이 괜찮으면 잘 쌓인 점으로 보여 준다(했어요 체크 수도 함께).
+- 점검 로직은 `RecordReviewer` 인터페이스 뒤에 있고 지금은 규칙 기반 구현(`RuleBasedRecordReviewer`)만 있다.
+- 화면: 활동 체크리스트 아래(저장된 4칸 기준)와 제출 확인 단계(지금 화면의 값 기준)에 보여 준다.
+
+### 8.14 시연용 샘플 데이터 (개발 환경 전용)
+프로필 `dev`이고 `record.sample-data` 값을 줬을 때만 동작한다(그 밖에는 실행되지 않는다). backend 폴더에서 실행한다.
+- 넣기: `./gradlew bootRun --args='--spring.profiles.active=dev --record.sample-data=load'`
+- 지우기: `./gradlew bootRun --args='--spring.profiles.active=dev --record.sample-data=clear'`
+- 데모 학생의 2학년 1학기에 확률과 통계(제출 완료), 정보(점검 안내가 보이는 작성 중), 영어Ⅰ(학과 연결 활동 없음), 물리학(방향 없음) 세특과 활동·체크를 만든다. 실제 개인정보는 없다.
+- 2학년 1학기에 세특이 하나라도 있으면 넣지 않는다. 희망 학과가 없으면 소프트웨어학과로 저장하고, 있으면 바꾸지 않는다. 지우기는 2학년 1학기의 샘플 과목 4개 세특과 그 활동만 지우고 희망 학과는 그대로 둔다.
 
 프론트: `frontend/src/modules/records/`. 진로 연결이 비어 있으면 화면이 희망 학과 이름(7장)을 기본값으로 채운다(저장 전까지는 화면에만 있음).
 

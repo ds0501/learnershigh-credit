@@ -1,5 +1,15 @@
 import { apiGet, apiRequest } from '../../api/client';
-import type { CreateRecordDraftInput, DraftContent, GuidelineSuggestions, RecordDraft, RecordDraftList, RecordProgress } from './types';
+import type {
+  CreateRecordDraftInput,
+  DraftContent,
+  GuidelineSuggestions,
+  RecordActivity,
+  RecordActivityBoard,
+  RecordDraft,
+  RecordDraftList,
+  RecordProgress,
+  RecordReview,
+} from './types';
 
 // mock 없이 항상 실제 백엔드로 보낸다
 const BASE = '/student/record/drafts';
@@ -47,4 +57,40 @@ export function adoptGuideline(draftId: string, guideline: { title: string; deta
 // 제출 취소: SUBMITTED → DRAFT
 export function withdrawDraft(draftId: string) {
   return apiRequest<RecordDraft>('POST', `${BASE}/${encodeURIComponent(draftId)}/withdraw`, { forceReal: true });
+}
+
+// 활동 체크리스트: 제안과 고른 활동
+export function getActivities(draftId: string) {
+  return apiGet<RecordActivityBoard>(`${BASE}/${encodeURIComponent(draftId)}/activities`, {}, true);
+}
+
+// 제안 고르기({ suggestionKey }) 또는 직접 추가({ title, careerLinked })
+export function addActivity(draftId: string, input: { suggestionKey?: string; title?: string; careerLinked?: boolean }) {
+  return apiRequest<RecordActivity>('POST', `${BASE}/${encodeURIComponent(draftId)}/activities`, { body: input, forceReal: true });
+}
+
+export function editActivity(draftId: string, activityId: string, input: { title: string; careerLinked: boolean }) {
+  return apiRequest<RecordActivity>('PUT', `${BASE}/${encodeURIComponent(draftId)}/activities/${encodeURIComponent(activityId)}`, {
+    body: input,
+    forceReal: true,
+  });
+}
+
+// "했어요" 체크(true면 오늘 날짜 저장, false면 지움)
+export function markActivityDone(draftId: string, activityId: string, done: boolean) {
+  return apiRequest<RecordActivity>('PUT', `${BASE}/${encodeURIComponent(draftId)}/activities/${encodeURIComponent(activityId)}/done`, {
+    body: { done },
+    forceReal: true,
+  });
+}
+
+export function deleteActivity(draftId: string, activityId: string) {
+  return apiRequest<void>('DELETE', `${BASE}/${encodeURIComponent(draftId)}/activities/${encodeURIComponent(activityId)}`, {
+    forceReal: true,
+  });
+}
+
+// 참고용 점검. content를 주면 화면의 아직 저장하지 않은 값으로 점검한다
+export function reviewDraft(draftId: string, content?: { process: string; result: string }) {
+  return apiRequest<RecordReview>('POST', `${BASE}/${encodeURIComponent(draftId)}/review`, { body: content, forceReal: true });
 }
