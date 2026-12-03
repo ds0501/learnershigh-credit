@@ -371,8 +371,10 @@
   color: var(--color-risk);
 }
 
-/* 방향 추천 */
+/* 방향 추천. 한국어가 단어 중간에서 끊기지 않게 어절 단위로 줄바꿈하고, 너무 긴 단어만 쪼갠다(아래 카드·목록에 상속) */
 .guidelinePanel {
+  word-break: keep-all;
+  overflow-wrap: break-word;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -443,8 +445,10 @@
   line-height: 1.6;
 }
 
-/* 채택한 방향(접을 수 있는 참고 영역) */
+/* 채택한 방향(접을 수 있는 참고 영역). 줄바꿈 규칙은 방향 추천과 같다 */
 .guideline {
+  word-break: keep-all;
+  overflow-wrap: break-word;
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-accent-dim);
   border-radius: var(--radius-sm);
@@ -464,4 +468,193 @@
   line-height: 1.6;
   white-space: pre-wrap;
   color: var(--color-text-muted);
+}
+
+/* 방향 3안의 근거(로드맵·성적 기반 안내) */
+.suggestionBasis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--color-accent-dim);
+  background: var(--color-surface);
+}
+
+/* 세특 진행 현황판 */
+.progressBoard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.progressHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.progressTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.progressLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.progressLegend li + li::before {
+  content: '→ ';
+  color: var(--color-text-subtle);
+}
+
+.progressLegendPreparing {
+  color: var(--color-text-subtle);
+}
+
+.progressRows {
+  --progress-subject-width: 200px;
+  --progress-status-width: 172px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 과목명·상태 열을 고정 폭으로 둬서 모든 행의 단계 막대가 같은 위치에서 같은 폭으로 시작한다 */
+.progressRow {
+  display: grid;
+  grid-template-columns: var(--progress-subject-width) minmax(0, 1fr) var(--progress-status-width);
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.progressRow:hover {
+  border-color: var(--color-accent-dim);
+}
+
+/* 테두리 두께를 바꾸면 막대 시작 위치가 밀리므로 안쪽 그림자로 강조한다 */
+.progressRowRoadmap {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.progressSubject {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.roadmapBadge {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-dim);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.stageBar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.stageSegment {
+  overflow: hidden;
+  padding: 2px var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage_DONE {
+  background: var(--color-accent-dim);
+  color: var(--color-text);
+}
+
+.stage_TODO {
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+/* 준비 중(연결된 데이터 없음)·해당 없음은 회색 */
+.stage_PREPARING,
+.stage_SKIPPED {
+  background: var(--color-surface);
+  color: var(--color-text-subtle);
+}
+
+.progressStatus {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* 중간 폭: 과목명 열만 줄인다 */
+@media (max-width: 900px) {
+  .progressRows {
+    --progress-subject-width: 140px;
+  }
+}
+
+/* 좁은 화면: 과목명·상태를 한 줄에, 막대는 아래 줄 전체 폭으로 */
+@media (max-width: 640px) {
+  .progressRows {
+    --progress-status-width: 150px;
+  }
+
+  .progressRow {
+    grid-template-columns: minmax(0, 1fr) var(--progress-status-width);
+    grid-template-areas:
+      'subject status'
+      'bar bar';
+  }
+
+  .progressSubject {
+    grid-area: subject;
+  }
+
+  .stageBar {
+    grid-area: bar;
+  }
+
+  .progressStatus {
+    grid-area: status;
+  }
 }

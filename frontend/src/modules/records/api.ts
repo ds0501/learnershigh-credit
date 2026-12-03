@@ -1,11 +1,16 @@
 import { apiGet, apiRequest } from '../../api/client';
-import type { CreateRecordDraftInput, DraftContent, GuidelineSuggestions, RecordDraft, RecordDraftList } from './types';
+import type { CreateRecordDraftInput, DraftContent, GuidelineSuggestions, RecordDraft, RecordDraftList, RecordProgress } from './types';
 
 // mock 없이 항상 실제 백엔드로 보낸다
 const BASE = '/student/record/drafts';
 
 export function getDrafts(semester: string) {
   return apiGet<RecordDraftList>(BASE, { semester }, true);
+}
+
+// 학기별 세특 진행 현황판
+export function getProgress(semester: string) {
+  return apiGet<RecordProgress>('/student/record/progress', { semester }, true);
 }
 
 export function getDraft(draftId: string) {

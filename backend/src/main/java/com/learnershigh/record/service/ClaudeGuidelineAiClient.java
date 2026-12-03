@@ -38,6 +38,9 @@ public class ClaudeGuidelineAiClient implements GuidelineAiClient {
 			- 각 안: title은 방향을 한 줄로(30자 안팎), reason은 이 방향이 이 학생에게 맞는 이유 1~2문장(희망 학과·로드맵 정보를 근거로),
 			  examples는 해 볼 수 있는 탐구·활동 예시 2~3개(짧은 명사구), points는 4칸(탐구 동기, 활동 과정, 결과와 배운 점, 진로 연결)에 적을 때 떠올려 볼 포인트 2~3개(어느 칸인지 앞에 밝히고, 질문이나 안내 형태로).
 			- 희망 학과가 없으면 과목 자체에 집중한 방향을 제안한다.
+			- reason에 로드맵 지정 여부나 지정 대학 수를 다시 쓰지 마라. 그 정보는 화면의 근거 영역에 따로 보여 준다.
+			- 희망 학과 로드맵의 핵심·권장 과목이면 학과 전공과의 연결을 분명하고 강하게 제안한다.
+			- 로드맵에 없거나 구분없음인 과목이면 학과와 억지로 잇지 말고, 그 과목에서 키운 역량을 기록으로 남기는 방향을 앞세운다. 진로 연결은 겹치는 관심사만 가볍게 언급한다.
 			- 한국어로 쓴다.
 			""";
 
@@ -124,6 +127,14 @@ public class ClaudeGuidelineAiClient implements GuidelineAiClient {
 					.append(context.requiredUniversityCount()).append("곳 지정)\n");
 		} else if (context.hasDepartment()) {
 			message.append("희망 학과 로드맵에서 이 과목: 지정한 대학 없음\n");
+		}
+		if (context.achievementRate() != null) {
+			message.append("현재 성취율: ").append(Math.round(context.achievementRate())).append("%\n");
+		}
+		if ("RISK".equals(context.riskLevel())) {
+			message.append("이수 상태: 이수 위험(기본 개념을 다지는 활동이 함께 필요)\n");
+		} else if ("CAUTION".equals(context.riskLevel())) {
+			message.append("이수 상태: 주의(성취율 40~50%)\n");
 		}
 		message.append("\n이 학생이 이 과목에서 해 볼 만한 세특 활동 방향 3안을 제안해 줘. 완성된 세특 문장은 쓰지 마.");
 		return message.toString();

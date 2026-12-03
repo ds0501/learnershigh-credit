@@ -2,6 +2,7 @@ package com.learnershigh.record.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -26,10 +27,14 @@ import com.learnershigh.common.exception.ValidationException;
 import com.learnershigh.credit.entity.CourseCatalog;
 import com.learnershigh.credit.entity.DepartmentSubject;
 import com.learnershigh.credit.entity.StudentCourse;
+import com.learnershigh.credit.dto.RiskLevel;
+import com.learnershigh.credit.repository.AssessmentRepository;
 import com.learnershigh.credit.repository.CourseCatalogRepository;
 import com.learnershigh.credit.repository.DepartmentSubjectRepository;
 import com.learnershigh.credit.repository.StudentCourseRepository;
 import com.learnershigh.credit.service.CourseCatalogService;
+import com.learnershigh.credit.service.CourseEvaluation;
+import com.learnershigh.credit.service.CreditCalculationService;
 import com.learnershigh.goal.dto.StudentGoalResponse;
 import com.learnershigh.goal.service.StudentGoalService;
 import com.learnershigh.record.dto.AdoptGuidelineRequest;
@@ -65,6 +70,12 @@ class RecordGuidelineServiceTest {
 	@Mock
 	private StudentGoalService goalService;
 
+	@Mock
+	private AssessmentRepository assessmentRepository;
+
+	@Mock
+	private CreditCalculationService calculationService;
+
 	private FakeAi ai;
 	private RecordGuidelineService service;
 
@@ -83,8 +94,75 @@ class RecordGuidelineServiceTest {
 	@BeforeEach
 	void setUp() {
 		ai = new FakeAi();
-		service = new RecordGuidelineService(draftRepository, studentCourseRepository, catalogRepository, catalogService,
-				departmentSubjectRepository, goalService, ai);
+		service = new RecordGuidelineService(draftRepository, studentCourseRepository, assessmentRepository, catalogService,
+				calculationService, new SubjectRoadmapFinder(departmentSubjectRepository, catalogRepository), goalService, ai);
+	}
+
+	// 학점 현황 평가 결과(성취율·위험 단계)를 정해 둔다
+	private void evaluation(Double achievementRate, RiskLevel riskLevel) {
+		when(calculationService.evaluate(any(StudentCourse.class), any())).thenReturn(new CourseEvaluation(achievementRate, 100.0, riskLevel, null));
+	}
+
+	// 근거(basis)
+
+	@Test
+	void 근거는_희망_학과_로드맵_성취율_이수_위험에서_만들고_AI_성공과_실패에_같은_근거를_붙인다() {
+		goalWithRoadmap();
+		course(16L, 12L, "통합과학2");
+		draft(5L, 16L, "통합과학2", DraftStatus.DRAFT);
+		evaluation(35.4, RiskLevel.RISK);
+		List<String> expected = List.of(
+				"희망 학과 컴퓨터공학과의 핵심 과목이에요(조사 대학 12곳 중 8곳 지정).",
+				"현재 성취율은 35%예요.",
+				"지금은 이수 위험 단계라 기본 개념을 다지는 활동이 함께 필요해요.");
+
+		ai.result = Optional.of(List.of(suggestion("가"), suggestion("나"), suggestion("다")));
+		GuidelineSuggestionsResponse fromAi = service.suggestForDraft("5");
+		ai.result = Optional.empty();
+		GuidelineSuggestionsResponse fallback = service.suggestForDraft("5");
+
+		assertThat(fromAi.generatedBy()).isEqualTo("AI");
+		assertThat(fallback.generatedBy()).isEqualTo("FALLBACK");
+		fromAi.suggestions().forEach(item -> assertThat(item.basis()).isEqualTo(expected));
+		fallback.suggestions().forEach(item -> assertThat(item.basis()).isEqualTo(expected));
+		assertThat(ai.received.get(0).achievementRate()).isEqualTo(35.4);
+		assertThat(ClaudeGuidelineAiClient.userMessage(ai.received.get(0))).contains("현재 성취율: 35%", "이수 상태: 이수 위험");
+	}
+
+	@Test
+	void 데이터가_없는_근거_항목은_뺀다_주의_단계와_로드맵에_없는_과목() {
+		when(goalService.getGoal()).thenReturn(
+				new StudentGoalResponse(new StudentGoalResponse.GoalDepartment("26", "컴퓨터공학과", "공학"), null));
+		when(departmentSubjectRepository.findByDepartmentIdOrderByRatioPercentDesc(26L)).thenReturn(List.of());
+		course(18L, 30L, "음악");
+		draft(6L, 18L, "음악", DraftStatus.DRAFT);
+		evaluation(46.0, RiskLevel.CAUTION);
+
+		assertThat(service.suggestForDraft("6").suggestions().get(0).basis()).containsExactly(
+				"희망 학과는 컴퓨터공학과이고, 음악은 학과 로드맵에 없는 과목이에요.",
+				"현재 성취율은 46%예요.",
+				"지금은 주의 단계(성취율 40~50%)라 개념을 다지는 활동도 함께 챙기면 좋아요.");
+	}
+
+	@Test
+	void 정상_단계면_이수_위험_줄을_빼고_희망_학과가_없으면_성취율만() {
+		when(goalService.getGoal()).thenReturn(null);
+		course(11L, 2L, "공통국어2");
+		draft(7L, 11L, "공통국어2", DraftStatus.DRAFT);
+		evaluation(78.0, RiskLevel.NORMAL);
+
+		assertThat(service.suggestForDraft("7").suggestions().get(0).basis()).containsExactly("현재 성취율은 78%예요.");
+	}
+
+	@Test
+	void 근거로_쓸_데이터가_하나도_없으면_빈_목록이고_기존_이유_문구는_그대로() {
+		when(goalService.getGoal()).thenReturn(null);
+		draft(8L, null, "독서", DraftStatus.DRAFT);
+
+		GuidelineSuggestionsResponse response = service.suggestForDraft("8");
+
+		assertThat(response.suggestions()).allSatisfy(item -> assertThat(item.basis()).isEmpty());
+		assertThat(response.suggestions().get(0).reason()).startsWith("희망 학과가 아직 없어 과목 자체에 집중했어요.");
 	}
 
 	private static GuidelineSuggestion suggestion(String title) {
@@ -160,7 +238,9 @@ class RecordGuidelineServiceTest {
 
 		assertThat(response.generatedBy()).isEqualTo("FALLBACK");
 		assertThat(response.suggestions()).hasSize(3);
-		assertThat(response.suggestions().get(0).reason()).contains("컴퓨터공학과 조사 대학 12곳 중 8곳이 통합과학2를 핵심 과목으로 둬요.");
+		// 로드맵 지정 문장은 근거 블록에만 있고 이유 문장에는 반복하지 않는다
+		assertThat(response.suggestions().get(0).reason()).doesNotContain("조사 대학", "지정한 대학");
+		assertThat(response.suggestions().get(0).basis().get(0)).contains("핵심 과목", "조사 대학 12곳 중 8곳");
 		response.suggestions().forEach(item -> {
 			assertThat(item.examples()).hasSizeBetween(2, 3);
 			assertThat(item.points()).hasSizeBetween(2, 3);
@@ -224,15 +304,49 @@ class RecordGuidelineServiceTest {
 	}
 
 	@Test
-	void 고정_안내_문장에_숫자_과목명의_조사가_자연스럽게_나온다() {
-		GuidelineContext notInRoadmap = new GuidelineContext("공통수학2", "소프트웨어학과", "공학", null, null, null, null, null);
-		List<GuidelineSuggestion> suggestions = FallbackGuidelines.build(notInRoadmap);
-		assertThat(suggestions.get(0).reason()).startsWith("소프트웨어학과 로드맵에서 공통수학2를 지정한 대학은 없지만");
-		assertThat(suggestions.get(1).title()).isEqualTo("공통수학2와 소프트웨어학과를 잇는 탐구 주제 정하기");
+	void 고정_안내_이유_문장에는_로드맵_지정_여부를_쓰지_않는다() {
+		for (GuidelineContext context : List.of(
+				new GuidelineContext("공통수학2", "소프트웨어학과", "공학", null, null, null, null, null),
+				new GuidelineContext("물리학1", "컴퓨터공학과", "공학", null, "CORE", 8, 12, 66.67),
+				new GuidelineContext("미술", "컴퓨터공학과", "공학", null, "UNSPECIFIED", 1, 12, 8.33))) {
+			assertThat(FallbackGuidelines.build(context)).allSatisfy(item ->
+					assertThat(item.reason()).doesNotContain("로드맵", "조사 대학", "지정한 대학", "핵심 과목", "권장 과목"));
+		}
+	}
 
-		GuidelineContext inRoadmap = new GuidelineContext("물리학1", "컴퓨터공학과", "공학", null, "CORE", 8, 12, 66.67);
-		assertThat(FallbackGuidelines.build(inRoadmap).get(0).reason()).startsWith("컴퓨터공학과 조사 대학 12곳 중 8곳이 물리학1을 핵심 과목으로 둬요.");
-		assertThat(FallbackGuidelines.build(inRoadmap).get(1).title()).isEqualTo("물리학1과 컴퓨터공학과를 잇는 탐구 주제 정하기");
+	@Test
+	void 핵심_권장_과목은_학과_연결을_강하게_표현한다() {
+		GuidelineContext core = new GuidelineContext("물리학1", "컴퓨터공학과", "공학", null, "CORE", 8, 12, 66.67);
+		List<GuidelineSuggestion> suggestions = FallbackGuidelines.build(core);
+		assertThat(suggestions.get(0).reason()).startsWith("컴퓨터공학과 공부의 바탕이 되는 과목이라");
+		assertThat(suggestions.get(1).title()).isEqualTo("물리학1 내용을 컴퓨터공학과 전공 문제에 적용해 보기");
+		assertThat(suggestions.get(1).points()).anySatisfy(point -> assertThat(point).startsWith("진로 연결: 컴퓨터공학과에서"));
+
+		GuidelineContext recommended = new GuidelineContext("확률과 통계", "소프트웨어학과", "공학", null, "RECOMMENDED", 3, 6, 50.0);
+		assertThat(FallbackGuidelines.build(recommended).get(1).title()).isEqualTo("확률과 통계 내용을 소프트웨어학과 전공 문제에 적용해 보기");
+	}
+
+	@Test
+	void 로드맵에_없거나_구분없음인_과목은_과목_역량을_앞세우고_학과_연결은_가볍게() {
+		for (GuidelineContext context : List.of(
+				new GuidelineContext("공통수학2", "소프트웨어학과", "공학", null, null, null, null, null),
+				new GuidelineContext("공통수학2", "소프트웨어학과", "공학", null, "UNSPECIFIED", 1, 6, 16.67))) {
+			List<GuidelineSuggestion> suggestions = FallbackGuidelines.build(context);
+			assertThat(suggestions.get(0).reason()).contains("공통수학2에서 키운 탐구 역량을 기록으로 남기는");
+			assertThat(suggestions.get(1).title()).isEqualTo("공통수학2에서 키운 역량을 구체적으로 남기기");
+			assertThat(suggestions.get(1).reason()).contains("겹치는 관심사만 가볍게");
+			assertThat(suggestions).allSatisfy(item -> assertThat(item.title()).doesNotContain("잇는 탐구 주제"));
+			// 조사: 소프트웨어학과 + 와
+			assertThat(suggestions.get(1).points()).contains("진로 연결: 소프트웨어학과와 겹치는 관심사가 있으면 한 줄로 가볍게 덧붙이기");
+		}
+	}
+
+	@Test
+	void 프롬프트에_로드맵_반복_금지와_과목_유형별_연결_강도를_명시한다() {
+		assertThat(ClaudeGuidelineAiClient.SYSTEM_PROMPT).contains(
+				"reason에 로드맵 지정 여부나 지정 대학 수를 다시 쓰지 마라",
+				"핵심·권장 과목이면 학과 전공과의 연결을 분명하고 강하게",
+				"학과와 억지로 잇지 말고");
 	}
 
 	@Test

@@ -53,6 +53,30 @@ export interface GuidelineSuggestion {
   examples: string[];
   // 4칸에 적을 때의 포인트 2~3개
   points: string[];
+  // 왜 이 방향인지 근거 0~3줄(희망 학과·로드맵·성취율·이수 위험, 규칙 기반). 비어 있으면 reason만 보여 준다
+  basis: string[];
+}
+
+// 세특 진행 단계
+export type ProgressStageKey = 'DIRECTION' | 'ACTIVITY' | 'RECORD' | 'REVIEW' | 'SUBMIT';
+// DONE 완료, TODO 아직, PREPARING 준비 중(연결된 데이터 없음), SKIPPED 해당 없음(과거 기록의 방향 선택)
+export type ProgressStageState = 'DONE' | 'TODO' | 'PREPARING' | 'SKIPPED';
+
+// GET /api/student/record/progress?semester=
+export interface RecordProgress {
+  semester: string;
+  stages: { key: ProgressStageKey; label: string; available: boolean }[];
+  items: RecordProgressItem[];
+}
+
+export interface RecordProgressItem {
+  // GET /drafts 목록의 카드와 같다
+  card: RecordDraftCard;
+  // 희망 학과 로드맵의 핵심(CORE)·권장(RECOMMENDED). 그 밖은 null
+  roadmapDesignation: 'CORE' | 'RECOMMENDED' | null;
+  directionSelected: boolean;
+  stages: { key: ProgressStageKey; state: ProgressStageState }[];
+  doneCount: number;
 }
 
 // POST /drafts/{id}/guidelines, POST /api/student/record/guidelines 응답(항상 3안)

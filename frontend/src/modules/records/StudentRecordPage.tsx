@@ -4,10 +4,11 @@ import { useSearchParams } from 'react-router-dom';
 import { useAsync } from '../../api/useAsync';
 import { PageHeader } from '../../layout/PageHeader';
 import { CURRENT_TERM } from '../credit/labels';
-import { getDrafts } from './api';
+import { getDrafts, getProgress } from './api';
 import { DraftEditor } from './DraftEditor';
 import { CARD_LABEL, cardKind, SEMESTERS } from './labels';
 import { PastRecordModal } from './PastRecordModal';
+import { ProgressBoard } from './ProgressBoard';
 import type { RecordDraftCard } from './types';
 import styles from './Records.module.css';
 
@@ -20,11 +21,18 @@ export function StudentRecordPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const semester = SEMESTERS.find((option) => option.key === searchParams.get('semester'))?.key ?? DEFAULT_SEMESTER;
   const list = useAsync(`record-drafts-${semester}`, () => getDrafts(semester));
+  // 진행 현황판은 목록과 따로 불러온다(실패해도 아래 카드는 그대로 쓴다)
+  const progress = useAsync(`record-progress-${semester}`, () => getProgress(semester));
 
   const [openCard, setOpenCard] = useState<RecordDraftCard | null>(null);
   const [pastOpen, setPastOpen] = useState(false);
   const closePast = useCallback(() => setPastOpen(false), []);
-  const { reload } = list;
+  const { reload: reloadList } = list;
+  const { reload: reloadProgress } = progress;
+  const reload = useCallback(() => {
+    reloadList();
+    reloadProgress();
+  }, [reloadList, reloadProgress]);
 
   const selectSemester = (key: string) => setSearchParams({ semester: key }, { replace: true });
 
@@ -67,6 +75,16 @@ export function StudentRecordPage() {
           </button>
         ))}
       </div>
+
+      {progress.state.status === 'success' && <ProgressBoard progress={progress.state.data} onOpen={setOpenCard} />}
+      {progress.state.status === 'error' && (
+        <p className={styles.note} role="status">
+          진행 현황을 불러오지 못했습니다.{' '}
+          <button type="button" className={styles.linkButton} onClick={reloadProgress}>
+            다시 시도
+          </button>
+        </p>
+      )}
 
       {list.state.status === 'loading' && <p className={styles.note}>불러오는 중입니다...</p>}
       {list.state.status === 'error' && (

@@ -12,13 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 import com.learnershigh.common.DemoStudent;
 import com.learnershigh.common.exception.NotFoundException;
 import com.learnershigh.common.exception.ValidationException;
-import com.learnershigh.credit.entity.CourseCatalog;
 import com.learnershigh.credit.entity.DepartmentSubject;
 import com.learnershigh.credit.entity.StudentCourse;
-import com.learnershigh.credit.repository.CourseCatalogRepository;
-import com.learnershigh.credit.repository.DepartmentSubjectRepository;
+import com.learnershigh.credit.repository.AssessmentRepository;
 import com.learnershigh.credit.repository.StudentCourseRepository;
 import com.learnershigh.credit.service.CourseCatalogService;
+import com.learnershigh.credit.service.CourseEvaluation;
+import com.learnershigh.credit.service.CreditCalculationService;
 import com.learnershigh.goal.dto.StudentGoalResponse;
 import com.learnershigh.goal.service.StudentGoalService;
 import com.learnershigh.record.dto.AdoptGuidelineRequest;
@@ -29,8 +29,8 @@ import com.learnershigh.record.dto.RecordDraftResponse;
 import com.learnershigh.record.entity.RecordDraft;
 import com.learnershigh.record.repository.RecordDraftRepository;
 
-// 세특 방향 추천과 채택. 입력은 희망 학과, 목표 대학, 과목명, 희망 학과 로드맵에서의 지정(핵심/권장).
-// AI가 실패하면 로드맵 기반 고정 안내 3안으로 대체해 항상 3안을 돌려준다
+// 세특 방향 추천과 채택. 입력은 희망 학과, 목표 대학, 과목명, 희망 학과 로드맵에서의 지정(핵심/권장), 성취율·이수 위험.
+// AI가 실패하면 로드맵 기반 고정 안내 3안으로 대체해 항상 3안을 돌려준다. 각 안에는 규칙 기반 근거(basis)를 붙인다
 @Service
 public class RecordGuidelineService {
 
@@ -42,25 +42,28 @@ public class RecordGuidelineService {
 
 	private final RecordDraftRepository draftRepository;
 	private final StudentCourseRepository studentCourseRepository;
-	private final CourseCatalogRepository catalogRepository;
+	private final AssessmentRepository assessmentRepository;
 	private final CourseCatalogService catalogService;
-	private final DepartmentSubjectRepository departmentSubjectRepository;
+	private final CreditCalculationService calculationService;
+	private final SubjectRoadmapFinder roadmapFinder;
 	private final StudentGoalService goalService;
 	private final GuidelineAiClient aiClient;
 
 	public RecordGuidelineService(
 			RecordDraftRepository draftRepository,
 			StudentCourseRepository studentCourseRepository,
-			CourseCatalogRepository catalogRepository,
+			AssessmentRepository assessmentRepository,
 			CourseCatalogService catalogService,
-			DepartmentSubjectRepository departmentSubjectRepository,
+			CreditCalculationService calculationService,
+			SubjectRoadmapFinder roadmapFinder,
 			StudentGoalService goalService,
 			GuidelineAiClient aiClient) {
 		this.draftRepository = draftRepository;
 		this.studentCourseRepository = studentCourseRepository;
-		this.catalogRepository = catalogRepository;
+		this.assessmentRepository = assessmentRepository;
 		this.catalogService = catalogService;
-		this.departmentSubjectRepository = departmentSubjectRepository;
+		this.calculationService = calculationService;
+		this.roadmapFinder = roadmapFinder;
 		this.goalService = goalService;
 		this.aiClient = aiClient;
 	}
@@ -113,11 +116,13 @@ public class RecordGuidelineService {
 		return RecordDraftResponse.from(draft);
 	}
 
+	// AI 안이든 고정 안내든 같은 규칙 기반 근거(희망 학과·로드맵·성취율·이수 위험)를 각 안에 붙인다
 	GuidelineSuggestionsResponse suggest(GuidelineContext context) {
+		List<String> basis = GuidelineBasis.build(context);
 		Optional<List<GuidelineSuggestion>> fromAi = aiClient.suggest(context).flatMap(RecordGuidelineService::normalize);
-		return fromAi
-				.map(suggestions -> new GuidelineSuggestionsResponse(GuidelineSuggestionsResponse.AI, suggestions))
-				.orElseGet(() -> new GuidelineSuggestionsResponse(GuidelineSuggestionsResponse.FALLBACK, FallbackGuidelines.build(context)));
+		String generatedBy = fromAi.isPresent() ? GuidelineSuggestionsResponse.AI : GuidelineSuggestionsResponse.FALLBACK;
+		List<GuidelineSuggestion> suggestions = fromAi.orElseGet(() -> FallbackGuidelines.build(context));
+		return new GuidelineSuggestionsResponse(generatedBy, suggestions.stream().map(suggestion -> suggestion.withBasis(basis)).toList());
 	}
 
 	// AI 응답이 약속한 모양(3안, 예시·포인트 2~3개, 빈 칸 없음)인지 확인한다. 4개 이상이면 앞 3개만, 모자라면 실패로 본다
@@ -151,17 +156,23 @@ public class RecordGuidelineService {
 		return value == null || value.isBlank();
 	}
 
-	// 희망 학과·목표 대학과, 희망 학과 로드맵에서 이 과목의 지정(핵심/권장)을 모은다
+	// 희망 학과·목표 대학, 희망 학과 로드맵에서 이 과목의 지정(핵심/권장), 학점 현황의 성취율·이수 위험을 모은다.
+	// 성취율·이수 위험은 등록 과목과 이어진 경우에만(성적 업로드로 반영된 평가 점수도 포함)
 	GuidelineContext buildContext(String subjectName, Long courseId) {
+		Optional<StudentCourse> course = Optional.ofNullable(courseId).flatMap(studentCourseRepository::findById)
+				.filter(found -> DemoStudent.ID.equals(found.getStudentId()));
+		CourseEvaluation evaluation = course
+				.map(found -> calculationService.evaluate(found, assessmentRepository.findByStudentCourseIdOrderByIdAsc(found.getId())))
+				.orElse(null);
+		Double achievementRate = evaluation == null ? null : evaluation.achievementRate();
+		String riskLevel = evaluation == null ? null : evaluation.riskLevel().name();
+
 		StudentGoalResponse goal = goalService.getGoal();
 		if (goal == null) {
-			return new GuidelineContext(subjectName, null, null, null, null, null, null, null);
+			return new GuidelineContext(subjectName, null, null, null, null, null, null, null, achievementRate, riskLevel);
 		}
-		Long departmentId = Long.valueOf(goal.department().id());
-		Optional<DepartmentSubject> roadmapSubject = findCatalogId(subjectName, courseId)
-				.flatMap(catalogId -> departmentSubjectRepository.findByDepartmentIdOrderByRatioPercentDesc(departmentId).stream()
-						.filter(subject -> catalogId.equals(subject.getCatalogId()))
-						.findFirst());
+		Optional<DepartmentSubject> roadmapSubject = roadmapFinder.forDepartment(Long.valueOf(goal.department().id()))
+				.find(course.map(StudentCourse::getCatalogId).orElse(null), subjectName);
 		return new GuidelineContext(
 				subjectName,
 				goal.department().name(),
@@ -170,26 +181,9 @@ public class RecordGuidelineService {
 				roadmapSubject.map(DepartmentSubject::getDesignationType).orElse(null),
 				roadmapSubject.map(DepartmentSubject::getRequiredUniversityCount).orElse(null),
 				roadmapSubject.map(DepartmentSubject::getTotalUniversityCount).orElse(null),
-				roadmapSubject.map(subject -> subject.getRatioPercent().doubleValue()).orElse(null));
-	}
-
-	// 등록 과목이면 그 과목의 표준 과목 ID, 아니면 과목명(공백·대소문자 무시)이 같은 표준 과목
-	private Optional<Long> findCatalogId(String subjectName, Long courseId) {
-		if (courseId != null) {
-			Optional<Long> fromCourse = studentCourseRepository.findById(courseId).map(StudentCourse::getCatalogId);
-			if (fromCourse.isPresent()) {
-				return fromCourse;
-			}
-		}
-		String normalized = normalize(subjectName);
-		return catalogRepository.findAllByOrderByIdAsc().stream()
-				.filter(catalog -> normalize(catalog.getName()).equals(normalized))
-				.map(CourseCatalog::getId)
-				.findFirst();
-	}
-
-	private static String normalize(String name) {
-		return name == null ? "" : name.replaceAll("\\s+", "").toLowerCase();
+				roadmapSubject.map(subject -> subject.getRatioPercent().doubleValue()).orElse(null),
+				achievementRate,
+				riskLevel);
 	}
 
 	private RecordDraft findOwnDraft(String draftId) {

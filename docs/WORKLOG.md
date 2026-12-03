@@ -8,6 +8,30 @@
 - 막힌 점:
 - 다음 할 일:
 
+### 2026-12-03 — 방향 3안 문구·줄바꿈 다듬기
+- 한 일: ① 방향 카드(.guidelinePanel)와 채택한 방향 블록(.guideline)에 word-break: keep-all, overflow-wrap: break-word(하위 카드·목록·근거·본문에 상속). ② 고정 안내 이유 문장에서 로드맵 지정 여부·대학 수 문장을 뺌(근거 블록에만). ③ 학과 연결 강도 분리: 핵심·권장 과목은 1안 "학과 공부의 바탕이 되는 과목이라…", 2안 "○○ 내용을 △△ 전공 문제에 적용해 보기". 로드맵에 없거나 구분없음인 과목은 1안 "○○에서 키운 탐구 역량을 기록으로", 2안 "○○에서 키운 역량을 구체적으로 남기기"(학과 연결은 겹치는 관심사만 가볍게). "잇는 탐구 주제" 표현 삭제. AI 시스템 프롬프트에도 같은 규칙 3줄 추가
+- 바뀐 파일: backend record/service/FallbackGuidelines·GuidelineContext(isKeySubject)·ClaudeGuidelineAiClient, 테스트 RecordGuidelineServiceTest; frontend records/Records.module.css; docs/api-contract.md 8.7(규칙·예시 갱신)
+- 확인 결과: ./gradlew test 126개 통과(옛 문구 테스트 2개 수정, 4개 추가). vitest 83개, build, lint 통과. 실제 CSS로 만든 정적 페이지를 headless Edge 300px 폭으로 캡처해 단어 중간 줄바꿈이 없음을 봄. 실제 앱 화면·실제 AI 응답은 확인 못 함(DB 미실행, 키 없음)
+- 결정과 이유: 구분없음(UNSPECIFIED)은 학과가 핵심·권장으로 꼽지 않은 과목이라 로드맵에 없는 과목과 같은 "과목 역량 중심" 문구로 둠. 희망 학과가 없을 때 1안 "희망 학과가 아직 없어 과목 자체에 집중했어요."는 로드맵 지정 문장이 아니라 그대로 둠
+- 막힌 점: 없음
+- 다음 할 일: DB를 띄우고 핵심 과목·로드맵에 없는 과목 각각에서 방향 추천 화면 확인
+
+### 2026-12-03 — 세특 진행 현황판 정렬 수정
+- 한 일: 행마다 단계 막대 시작 위치·폭이 달랐던 문제 수정. 원인은 행별 grid의 상태 열이 auto라 배지 글자 길이에 따라 폭이 달라진 것, 그리고 로드맵 행의 왼쪽 테두리(3px)가 막대를 2px 밀어낸 것. 과목명·상태 열을 CSS 변수(--progress-subject-width 200px, --progress-status-width 172px) 고정 열로 바꾸고, 로드맵 강조는 테두리 대신 안쪽 그림자로 바꿈. 900px 이하에서는 과목명 열 140px, 640px 이하에서는 과목명·상태(150px 고정) 한 줄 + 막대 아래 줄 전체 폭
+- 바뀐 파일: frontend/src/modules/records/Records.module.css
+- 확인 결과: 실제 CSS 파일로 만든 정적 페이지(행 5개, 긴 과목명·배지 5종)를 headless Edge로 1280·800·375px 폭에서 캡처해 막대 시작·폭이 모든 행에서 같고 가로 넘침이 없음을 봄(375px는 headless 최소 창 폭 때문에 375px 컨테이너로 확인). vitest 83개, build, lint 통과. 실제 앱 화면은 DB 미실행으로 확인 못 함
+- 결정과 이유: 행마다 독립 grid라 auto 열로는 정렬을 맞출 수 없어 고정 열 사용. 좁은 화면에서 "방향 선택"은 말줄임(마우스를 올리면 전체 이름)
+- 막힌 점: 없음
+- 다음 할 일: DB를 띄우고 실제 화면에서 현황판 확인
+
+### 2026-12-03 — 세특 근거 표시와 진행 현황판
+- 한 일: ① 방향 3안마다 "왜 이 방향인지" 근거 1~3줄(basis)을 서버 규칙으로 만든다(GuidelineBasis). 희망 학과·로드맵 지정(핵심·권장·구분없음, 조사 대학 수), 현재 성취율, 이수 위험·주의를 쓰고 없는 항목은 뺀다. AI 성공·실패와 관계없이 같은 근거. 화면 이름 "로드맵·성적 기반 안내", 채택하면 guidelineDetail에 함께 저장. ② GET /api/student/record/progress: 과목별 5단계(방향 선택→활동→기록→점검→제출) 상태. 활동·기록·점검은 준비 중, 과거 기록의 방향 선택은 해당 없음. 세특 화면 위에 진행 현황판(단계 막대, 상태 배지, 희망 학과 핵심·권장 배지, 누르면 기존 상세)
+- 바뀐 파일: backend record/dto/GuidelineSuggestion·RecordProgressResponse(신규), record/service/GuidelineContext·GuidelineBasis(신규)·SubjectRoadmapFinder(신규)·RecordGuidelineService·ClaudeGuidelineAiClient·RecordProgressService(신규), record/controller/RecordProgressController(신규), 테스트 RecordGuidelineServiceTest·RecordProgressServiceTest(신규); frontend records/types·api·labels·labels.test·GuidelinePanel·ProgressBoard(신규)·StudentRecordPage·Records.module.css; docs/api-contract.md 8.7(basis 설명)·8.11(신규)
+- 확인 결과: 백엔드 ./gradlew test 123개 통과. 프론트 vitest 83개 통과, npm run build·lint 통과(처음엔 node_modules에 @vitest/runner 등이 빠져 있어 npm install로 채운 뒤 통과, package-lock.json은 되돌림). 실제 서버 확인은 못 함(MySQL이 떠 있지 않아 8081 bootRun 실패). 화면 확인 못 함
+- 결정과 이유: 근거는 AI 결과가 아니라 서비스에서 붙인다(AI 유무와 관계없이 같아야 해서). 성취율·이수 위험은 학점 현황 계산(CreditCalculationService)을 그대로 쓰고 저장하지 않는다. 진행도는 새 테이블 없이 계산. 초안 저장·제출·제출 취소 코드(RecordDraftService, DraftEditor)는 고치지 않았다
+- 막힌 점: 로컬 MySQL 미실행으로 실제 API 확인 못 함
+- 다음 할 일: DB를 띄우고 /progress와 방향 추천 basis를 실제 데이터로 확인, 활동·기록·점검 단계에 연결할 데이터 정하기
+
 ### 2026-11-29 — 성적 관리: 이미지 업로드(OCR) 추가
 - 한 일: "PDF 외 JPEG·PNG도 텍스트 추출해서 PDF와 동일 기능" 요청. 사용자가 docs/references에 성적표 이미지("2학년 학생부 성적표.png", 로컬 전용·커밋 안 됨)를 가져옴. 백엔드에 GradeImageParsingService 신규 추가: 이미지 업로드를 시스템 tesseract 실행 파일(ProcessBuilder 직접 호출, `-l kor+eng --tessdata-dir`)로 OCR한 뒤, GradePdfParsingService의 줄 단위 정규식 패턴(GROUP_LABEL·SUBJECT_LINE 등)을 package-private으로 열어 그대로 재사용해 파싱(코드 중복 없이 공유). PDF와 달리 "학기" 칸(8개 과목 행에 걸친 세로 병합 칸)이 OCR에서는 PDF 텍스트 추출처럼 단독 줄로 안 나오고 중간 행에 숫자가 섞여 나오거나 아예 안 보여서, ① 과목 데이터 줄 맨 앞에 붙은 학기 숫자를 떼어 반영(LEADING_TERM_DIGIT), ② "국어"로 다시 시작하는 행이 나오면 다음 학기 블록 시작으로 보고 학기를 1→2로 넘기는 보정(나이스 성적표는 항상 1학기 먼저, 국어로 시작한다는 전제)을 추가로 둠. GradeUploadService는 content-type/확장자로 PDF·이미지(JPEG·JPG·PNG)를 구분해 각각의 파싱 서비스로 분기(검증 메시지도 갱신). frontend: PdfUploadPanel을 GradeUploadPanel로 이름 바꾸고(더는 PDF 전용이 아님), accept 속성에 이미지 확장자 추가, 안내 문구·버튼 텍스트 갱신, uploadGradePdf→uploadGradeFile. source="PDF" 값은 "업로드 출처"를 뜻하는 것으로 두고 이미지 업로드에도 그대로 씀(파일 형식 구분 아님, DB 마이그레이션 불필요하게 하려고 내린 결정)
 - 바뀐 파일: backend/build.gradle.kts, application.yml(grade.ocr.tesseract-path·tessdata-path), grade/service/GradeImageParsingService.java(신규), GradePdfParsingService.java(패턴 package-private으로 변경), GradeUploadService.java(파일 타입 분기), GradeRecord.java(주석), GradeController.java(주석), frontend/src/modules/grades/(api.ts, GradesPage.tsx, components/GradeTable.tsx, components/PdfUploadPanel.*→GradeUploadPanel.*로 rename), README.md(tesseract 설치 안내), docs/api-contract.md(9장), docs/PROGRESS.md, docs/WORKLOG.md

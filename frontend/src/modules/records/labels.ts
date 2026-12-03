@@ -1,4 +1,4 @@
-import type { DraftContent, DraftStatus, GuidelineSuggestion, RecordDraftCard } from './types';
+import type { DraftContent, DraftStatus, GuidelineSuggestion, ProgressStageState, RecordDraftCard } from './types';
 
 export interface SemesterOption {
   // '학년-학기'
@@ -61,8 +61,10 @@ export function isContentBlank(content: Pick<DraftContent, 'motive' | 'process' 
 
 // 채택한 방향을 guideline_detail에 저장할 글로 만든다(참고 영역에 그대로 보여 준다). 4칸에는 넣지 않는다
 export function guidelineDetailText(suggestion: GuidelineSuggestion): string {
+  const basis = suggestion.basis ?? [];
   return [
     suggestion.reason,
+    ...(basis.length > 0 ? ['', BASIS_LABEL, ...basis.map((line) => `- ${line}`)] : []),
     '',
     '탐구·활동 예시',
     ...suggestion.examples.map((example) => `- ${example}`),
@@ -70,6 +72,29 @@ export function guidelineDetailText(suggestion: GuidelineSuggestion): string {
     '4칸에 적을 때의 포인트',
     ...suggestion.points.map((point) => `- ${point}`),
   ].join('\n');
+}
+
+// 방향 3안의 근거 영역 이름(규칙 기반 근거라 "AI가 생성" 같은 표현은 쓰지 않는다)
+export const BASIS_LABEL = '로드맵·성적 기반 안내';
+
+// 진행 현황판: 단계 상태 문구와 로드맵 배지
+export const STAGE_STATE_LABEL: Record<ProgressStageState, string> = {
+  DONE: '완료',
+  TODO: '아직',
+  PREPARING: '준비 중',
+  SKIPPED: '해당 없음',
+};
+
+export const DESIGNATION_BADGE: Record<'CORE' | 'RECOMMENDED', string> = {
+  CORE: '핵심',
+  RECOMMENDED: '권장',
+};
+
+// 단계 막대 아래 한 줄 요약(준비 중 단계는 세지 않는다)
+export function progressSummary(stages: { state: ProgressStageState }[]): string {
+  const counted = stages.filter((stage) => stage.state === 'DONE' || stage.state === 'TODO');
+  const done = counted.filter((stage) => stage.state === 'DONE').length;
+  return `${done}/${counted.length} 단계 완료`;
 }
 
 // 진로 연결이 비어 있으면 희망 학과 이름을 기본값으로 채운다

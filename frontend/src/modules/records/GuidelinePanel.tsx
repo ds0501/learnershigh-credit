@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { ApiError } from '../../api/errors';
 import { suggestGuidelinesForDraft, suggestGuidelinesForSubject } from './api';
+import { BASIS_LABEL } from './labels';
 import type { GuidelineSuggestion, RecordDraft, RecordDraftCard } from './types';
 import styles from './Records.module.css';
 
@@ -63,6 +64,17 @@ export function GuidelinePanel({ card, draft, busy, onAdopt }: GuidelinePanelPro
             <li key={`${index}-${suggestion.title}`} className={styles.suggestion} data-suggestion-index={index}>
               <h3 className={styles.suggestionTitle}>{suggestion.title}</h3>
               <p className={styles.suggestionReason}>{suggestion.reason}</p>
+              {/* 왜 이 방향인지: 희망 학과·로드맵·성취율·이수 위험에서 만든 근거. 없으면 위 이유 문구만 보인다 */}
+              {suggestion.basis?.length > 0 && (
+                <div className={styles.suggestionBasis} data-testid="suggestion-basis">
+                  <span className={styles.suggestionLabel}>{BASIS_LABEL}</span>
+                  <ul className={styles.suggestionList}>
+                    {suggestion.basis.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <span className={styles.suggestionLabel}>탐구·활동 예시</span>
               <ul className={styles.suggestionList}>
                 {suggestion.examples.map((example) => (
